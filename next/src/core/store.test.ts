@@ -166,6 +166,117 @@ describe('store drafts', () => {
 });
 
 
+describe('store dates', () => {
+  const at = (y: number, m: number, d: number): number => new Date(y, m - 1, d, 10, 0, 0).getTime();
+
+  it('does not create a draft just by asking for the start date', () => {
+    const kv = memoryStore();
+    const store = createStore({ store: kv, now: () => at(2026, 12, 2) });
+    store.setProgram('gym');
+    store.setSession('lift-a');
+
+    expect(store.startDate()).toBe('2026-12-02');
+    expect(kv.get(KEYS.drafts)).toBeNull();
+  });
+
+  it('moves an empty stale draft to today', () => {
+    const kv = memoryStore();
+    kv.set(KEYS.drafts, JSON.stringify({
+      'gym/lift-a': { sets: {}, note: '', date: '2026-11-17' },
+    }));
+    const store = createStore({ store: kv, now: () => at(2026, 12, 2) });
+    store.setProgram('gym');
+    store.setSession('lift-a');
+
+    expect(store.startDate()).toBe('2026-12-02');
+    expect(store.draft().date).toBe('2026-12-02');
+
+    fillFirstSets(store);
+    const res = store.save();
+    expect(res.ok).toBe(true);
+    if (res.ok) expect(res.session.date).toBe('2026-12-02');
+  });
+
+  it('keeps the date of a draft that has actual input (resume)', () => {
+    const kv = memoryStore();
+    kv.set(KEYS.drafts, JSON.stringify({
+      'gym/lift-a': {
+        sets: { [deadlift.id]: [{ kg: '60', reps: '4' }] },
+        note: '',
+        date: '2026-11-17',
+      },
+    }));
+    const store = createStore({ store: kv, now: () => at(2026, 12, 2) });
+    store.setProgram('gym');
+    store.setSession('lift-a');
+
+    expect(store.startDate()).toBe('2026-11-17');
+  });
+
+  it('keeps a date the user picks, even on an empty draft', () => {
+    const kv = memoryStore();
+    const store = createStore({ store: kv, now: () => at(2026, 12, 2) });
+    store.setProgram('gym');
+    store.setSession('lift-a');
+
+    store.setDate('2026-11-29');
+    expect(store.startDate()).toBe('2026-11-29');
+    expect(store.draft().date).toBe('2026-11-29');
+  });
+
+  it('defaults the next workout to the day it starts, not the last save', () => {
+    const kv = memoryStore();
+    let t = at(2026, 11, 28);
+    const store = createStore({ store: kv, now: () => t });
+    store.setProgram('gym');
+    store.setSession('lift-a');
+
+    fillFirstSets(store);
+    const res = store.save();
+    expect(res.ok).toBe(true);
+    if (res.ok) expect(res.session.date).toBe('2026-11-28');
+
+    t = at(2026, 12, 2);
+    expect(store.startDate()).toBe('2026-12-02');
+    expect(store.draft().date).toBe('2026-12-02');
+  });
+});
+
+describe('store draft state', () => {
+  it('reports an in-progress workout and clears it on save', () => {
+    const { store } = setup();
+    expect(store.draftState()).toEqual({ active: false, sets: 0, exercises: 0 });
+
+    store.setDate('2026-12-02');
+    expect(store.draftState().active).toBe(false);
+
+    store.setRow(deadlift.id, 0, 'kg', '60');
+    expect(store.draftState()).toEqual({ active: true, sets: 1, exercises: 1 });
+
+    store.save();
+    expect(store.draftState()).toEqual({ active: false, sets: 0, exercises: 0 });
+  });
+
+  it('treats a note as input, and discard clears the state', () => {
+    const { store } = setup();
+    store.setNote('felt good, left knee a bit sore');
+    expect(store.draftState()).toEqual({ active: true, sets: 0, exercises: 0 });
+
+    store.discard();
+    expect(store.draftState()).toEqual({ active: false, sets: 0, exercises: 0 });
+  });
+
+  it('reading the state does not create a draft', () => {
+    const kv = memoryStore();
+    const store = createStore({ store: kv, now: () => 1000 });
+    store.setProgram('gym');
+    store.setSession('lift-a');
+
+    expect(store.draftState().active).toBe(false);
+    expect(kv.get(KEYS.drafts)).toBeNull();
+  });
+});
+
 describe('store exercises', () => {
   const facePull: ExerciseDef = {
     id: 'x-face-pull', title: 'Face Pull', hint: 'band', sets: 3,

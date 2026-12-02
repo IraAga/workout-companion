@@ -123,6 +123,12 @@ trailing rows; filled rows are never dropped. `done` is a UI tick that is
 never written into a saved session. Drafts are not cleared after saving an
 *existing* session — only after creating a new one.
 
+An empty draft (no filled rows, empty note) carries no user input, so its
+stale date is refreshed to today instead of pinning the next workout to the
+day the app was last opened. Merely reading the start screen must not create
+a draft; a date is chosen explicitly by the user, not as a side effect of
+rendering.
+
 ### R4 — Saving a session
 1. Refuse while an exercise card is still being edited.
 2. Produce sets from draft rows, skipping rows where both fields are empty.
@@ -229,7 +235,13 @@ entry tab.
 - Start opens the workout view *below* the sub-tab strip. The strip stays
   visible but **no tab is selected**, and the chosen template is echoed in a
   line ("Gym · Lift A · Sun 15 Nov"). Starting scrolls to the first kg input.
-- Reloading returns to History. The draft survives (R3), so Start resumes it.
+- While the current program/session has a draft with at least one filled set
+  or a non-empty note, History says **Continue workout** instead of Start,
+  shows an "In progress" badge with the set/exercise count, and offers a
+  Discard control. The Log nav item carries a dot. Save or discard returns it
+  to Start. A draft with only a chosen date is not "in progress".
+- Reloading returns to History. The draft survives (R3), so Continue resumes
+  it.
 - × ("Discard this workout") never deletes a saved session:
   - during a history edit it cancels the edit, restores the borrowed
     plan/draft/selection and shows "Edit cancelled" — the same effect as the

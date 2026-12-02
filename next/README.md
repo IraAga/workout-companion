@@ -17,7 +17,7 @@ Not deployed. `docs/` is still the live app.
 cd next
 npm install
 npm run dev        # http://localhost:5173
-npm test           # 34 core tests
+npm test           # 42 core tests
 npm run build      # type-check + production build into next/dist
 ```
 
@@ -113,7 +113,7 @@ next/
     store.ts                 state, drafts, edit/delete/undo, backup
     backup.ts                parse/restore/collect the shipped backup format
     rules.test.ts            18 tests
-    store.test.ts            12 tests
+    store.test.ts            20 tests
     backup.test.ts           4 tests
   src/ui/
     app.ts                   DOM render + event delegation
@@ -131,6 +131,8 @@ production build, with no horizontal overflow:
 - empty state and week pill (`0 of 3`)
 - Start → 6 cards, correct template line, drafts
 - typing + ticking two sets → `1 exercise · 2 sets`, rest starts at `2:00`
+- an unsaved draft turns History into `Continue workout` + `In progress · 2 sets`,
+  puts a dot on the Log tab, and `Discard` clears it
 - save → History row, toast, `ol-sessions` contains the expected JSON
 - reload → row persists, week pill `1 of 3`
 - edit → prefilled `60`, save `65`, same id, `rev` bumped, `ts` kept

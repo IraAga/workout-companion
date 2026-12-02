@@ -153,7 +153,11 @@ export function mountApp(root: HTMLElement, store: Store): void {
   function historyView(): string {
     const program = store.program();
     const session = store.session();
-    const draft = store.draft();
+    const startDate = store.startDate();
+    const draft = store.draftState();
+    const draftLine = draft.sets
+      ? plural(draft.sets, 'set') + (draft.exercises ? ' · ' + plural(draft.exercises, 'exercise') : '')
+      : 'Session notes added';
 
     const programOptions = catalog.programs.map((p) =>
       '<option value="' + esc(p.id) + '"' + (p.id === program.id ? ' selected' : '') + '>' + esc(shortProgram(p.label)) + '</option>',
@@ -171,13 +175,23 @@ export function mountApp(root: HTMLElement, store: Store): void {
       '<section class="history">' +
         '<h1 class="sr-only">History</h1>' +
         '<section class="startcard">' +
-          '<div class="sc-head"><b>' + esc(shortProgram(program.label) + ' · ' + session.label) + '</b><span>' + esc(fmtDate(draft.date)) + '</span></div>' +
+          '<div class="sc-head"><b>' + esc(shortProgram(program.label) + ' · ' + session.label) + '</b>' +
+            '<span class="sc-right">' +
+              (draft.active ? '<span class="sc-badge">In progress</span>' : '') +
+              '<span>' + esc(fmtDate(startDate)) + '</span>' +
+            '</span></div>' +
           '<div class="chips">' +
             '<label class="chip"><span class="sr-only">Program</span><select data-select="program" aria-label="Program">' + programOptions + '</select></label>' +
             '<label class="chip"><span class="sr-only">Session</span><select data-select="session" aria-label="Session">' + sessionOptions + '</select></label>' +
-            '<label class="chip datechip"><span class="sr-only">Date</span><span class="chip-value">' + esc(fmtDate(draft.date)) + '</span><input type="date" data-input="date" aria-label="Date" value="' + esc(draft.date) + '"></label>' +
+            '<label class="chip datechip"><span class="sr-only">Date</span><span class="chip-value">' + esc(fmtDate(startDate)) + '</span><input type="date" data-input="date" aria-label="Date" value="' + esc(startDate) + '"></label>' +
           '</div>' +
-          '<button class="btn primary block" data-action="start">Start workout</button>' +
+          '<button class="btn primary block" data-action="start">' +
+            (draft.active ? 'Continue workout' : 'Start workout') +
+          '</button>' +
+          (draft.active
+            ? '<div class="draft-line"><span>' + esc(draftLine) + '</span>' +
+                '<button type="button" class="btn ghost" data-action="discard-draft">Discard</button></div>'
+            : '') +
         '</section>' +
         '<h2 class="recent">Recent</h2>' +
         list +
@@ -364,9 +378,12 @@ export function mountApp(root: HTMLElement, store: Store): void {
       train: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 9h6M9 13h6M9 17h4"/></svg>',
       eat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8c-3-3-7-1-7 3 0 4 4 9 7 9s7-5 7-9c0-4-4-6-7-3Z"/><path d="M12 8c0-2 1-3 3-4"/></svg>',
     };
+    const draftActive = store.draftState().active;
     const item = (nav: string, label: string, active: boolean): string =>
       '<button type="button" data-action="nav" data-nav="' + nav + '"' +
-        (active ? ' aria-current="page"' : '') + '>' + icon[nav as 'log' | 'train' | 'eat'] +
+        (active ? ' aria-current="page"' : '') +
+        (nav === 'log' && draftActive ? ' data-draft="true" aria-label="Log, workout in progress"' : '') +
+        '>' + icon[nav as 'log' | 'train' | 'eat'] +
         '<span>' + label + '</span></button>';
 
     return (
@@ -918,6 +935,12 @@ export function mountApp(root: HTMLElement, store: Store): void {
         break;
       case 'discard':
         discard();
+        break;
+      case 'discard-draft':
+        if (window.confirm('Discard this workout?\n\nEverything typed here will be cleared.')) {
+          store.clearDraft();
+          render();
+        }
         break;
       case 'save':
         save();

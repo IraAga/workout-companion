@@ -125,6 +125,17 @@ nav a {
 }
 nav a:hover { background: var(--accent-soft); color: var(--ink); }
 nav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+nav a.has-draft { position: relative; }
+nav a.has-draft::after {
+  content: "";
+  position: absolute;
+  top: 0.3rem;
+  right: 0.3rem;
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 50%;
+  background: var(--accent);
+}
 
 main { min-width: 0; padding-top: 1.75rem; }
 
@@ -660,6 +671,8 @@ input.num.bad { border-color: var(--danger); background: var(--danger-soft); }
 .plan-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.9rem; }
 .plan-actions .btn[hidden] { display: none; }
 .start-row { margin: 0 0 1rem; }
+.draft-status { margin: 0 0 0.35rem; font-size: 0.85rem; font-weight: 500; color: var(--accent); }
+.draft-status[hidden] { display: none; }
 .loghead { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.5rem; }
 .loghead h1 { flex: 1 1 auto; margin-bottom: 0.75rem; }
 .loghead .iconbtn {
@@ -3028,8 +3041,10 @@ input.num.bad { border-color: var(--danger); background: var(--danger-soft); }
   <label for="log-session">Session<select id="log-session"></select></label>
   <label for="log-date">Date<input type="date" id="log-date"></label>
 </div>
+<p class="draft-status" id="log-draft-status" hidden></p>
 <div class="plan-actions start-row" id="log-start-wrap">
   <button type="button" class="btn primary" id="log-start">Start workout</button>
+  <button type="button" class="btn" id="log-discard-draft" hidden>Discard</button>
 </div>
 <div id="log-history"></div>
 <details class="prog-add" id="backup">
@@ -3238,8 +3253,22 @@ input.num.bad { border-color: var(--danger); background: var(--danger-soft); }
   var toastAction = null;
   var deletingSessionId = null;
   var dateVal = todayStr();
+  var dateTouched = false;
   var pendingRefresh = false;
   var dbCount = 0;
+
+  // Older builds created a draft just by opening the app, so a workout that was
+  // never started could keep the date of that first visit for weeks. An empty
+  // draft carries no input other than the date, so move it up to today.
+  (function healEmptyDraftDates() {
+    var today = todayStr();
+    var changed = false;
+    Object.keys(drafts).forEach(function (k) {
+      var d = drafts[k];
+      if (d && draftIsEmpty(d) && (!d.date || d.date < today)) { d.date = today; changed = true; }
+    });
+    if (changed) { LS.set('ol-drafts', drafts); }
+  })();
 
   function program() {
     for (var i = 0; i < CATALOG.length; i++) { if (CATALOG[i].id === prefs.program) { return CATALOG[i]; } }
@@ -3459,6 +3488,13 @@ input.num.bad { border-color: var(--danger); background: var(--danger-soft); }
   }
 
   function openWorkout(scrollToFields) {
+    var d = draft();
+    if (!dateTouched && draftIsEmpty(d) && (!d.date || d.date < todayStr())) {
+      d.date = todayStr();
+      dateVal = d.date;
+      saveDrafts();
+      renderPickers();
+    }
     showForm(true);
     Array.prototype.forEach.call(panel.querySelectorAll('.sub'), function (s) {
       s.hidden = s.getAttribute('data-sub') !== 'entry';
@@ -3493,6 +3529,8 @@ input.num.bad { border-color: var(--danger); background: var(--danger-soft); }
     stopRest();
     delete drafts[key()];
     saveDrafts();
+    dateVal = todayStr();
+    dateTouched = false;
     renderCards();
     closeWorkout();
     showToast(typed ? 'Workout discarded' : 'Closed', null, null, 2500);
@@ -3564,6 +3602,18 @@ input.num.bad { border-color: var(--danger); background: var(--danger-soft); }
   }
 
   function filled(r) { return has(r.kg) || has(r.reps); }
+  function draftIsEmpty(d) {
+    if (!d) { return true; }
+    if ((d.note || '').trim()) { return false; }
+    var sets = d.sets || {};
+    for (var id in sets) {
+      if (Object.prototype.hasOwnProperty.call(sets, id)) {
+        var rows = sets[id] || [];
+        for (var i = 0; i < rows.length; i++) { if (filled(rows[i])) { return false; } }
+      }
+    }
+    return true;
+  }
   function counts() {
     var ex = 0, sets = 0;
     exercises().forEach(function (e) {
@@ -3571,6 +3621,42 @@ input.num.bad { border-color: var(--danger); background: var(--danger-soft); }
       if (n) { ex += 1; sets += n; }
     });
     return { ex: ex, sets: sets };
+  }
+  function draftSummary() {
+    var d = drafts[key()];
+    if (!d) { return { active: false, ex: 0, sets: 0 }; }
+    var ex = 0, sets = 0;
+    exercises().forEach(function (e) {
+      var rows = (d.sets && d.sets[e.id]) || [];
+      var n = rows.filter(filled).length;
+      if (n) { ex += 1; sets += n; }
+    });
+    return { active: sets > 0 || !!(d.note || '').trim(), ex: ex, sets: sets };
+  }
+  function renderStartState() {
+    var s = draftSummary();
+    var btn = $('log-start');
+    var disc = $('log-discard-draft');
+    var status = $('log-draft-status');
+    var link = document.querySelector('nav a[data-tab="log"]');
+    if (btn) { btn.textContent = s.active ? 'Continue workout' : 'Start workout'; }
+    if (disc) { disc.hidden = !s.active; }
+    if (status) {
+      status.hidden = !s.active;
+      status.textContent = !s.active ? '' : s.sets
+        ? s.sets + (s.sets === 1 ? ' set' : ' sets') +
+          (s.ex ? ' · ' + s.ex + (s.ex === 1 ? ' exercise' : ' exercises') : '')
+        : 'Session notes added';
+    }
+    if (link) {
+      if (s.active) {
+        link.classList.add('has-draft');
+        link.setAttribute('aria-label', 'Workout log, workout in progress');
+      } else {
+        link.classList.remove('has-draft');
+        link.removeAttribute('aria-label');
+      }
+    }
   }
   function updateSummary() {
     var c = counts();
@@ -3580,6 +3666,7 @@ input.num.bad { border-color: var(--danger); background: var(--danger-soft); }
     var btn = $('log-save');
     btn.textContent = editingSessionId ? 'Update session' : 'Save session';
     btn.disabled = saving || !c.sets;
+    renderStartState();
   }
   function setMsg(text, warn) {
     var m = $('log-msg');
@@ -3937,7 +4024,7 @@ input.num.bad { border-color: var(--danger); background: var(--danger-soft); }
       if (pendingRefresh && !cards.contains(document.activeElement)) { renderCards(); }
     }, 0);
   });
-  $('log-note').addEventListener('input', function () { draft().note = this.value; saveDraftsSoon(); });
+  $('log-note').addEventListener('input', function () { draft().note = this.value; saveDraftsSoon(); renderStartState(); });
   $('log-add-ex').addEventListener('click', startNew);
   $('log-collapse-all').addEventListener('click', function () { setAllCollapsed(true); });
   $('log-expand-all').addEventListener('click', function () { setAllCollapsed(false); });
@@ -3991,6 +4078,7 @@ input.num.bad { border-color: var(--danger); background: var(--danger-soft); }
   $('log-date').addEventListener('change', function () {
     if (!this.value) { return; }
     dateVal = this.value;
+    dateTouched = true;
     draft().date = dateVal;
     saveDrafts();
     renderTemplateLine();
@@ -4097,6 +4185,8 @@ input.num.bad { border-color: var(--danger); background: var(--danger-soft); }
       }
       delete drafts[key()];
       saveDrafts();
+      dateVal = todayStr();
+      dateTouched = false;
       var n = out.reduce(function (a, e) { return a + e.sets.length; }, 0);
       saving = false;
       stopRest();
@@ -4113,6 +4203,16 @@ input.num.bad { border-color: var(--danger); background: var(--danger-soft); }
   }
   $('log-save').addEventListener('click', save);
   $('log-start').addEventListener('click', function () { openWorkout(true); });
+  $('log-discard-draft').addEventListener('click', function () {
+    if (saving || editingSessionId) { return; }
+    if (!window.confirm('Discard this workout?\n\nEverything typed here will be cleared.')) { return; }
+    delete drafts[key()];
+    saveDrafts();
+    dateVal = todayStr();
+    dateTouched = false;
+    renderCards();
+    showToast('Workout discarded', null, null, 2500);
+  });
   $('log-close').addEventListener('click', discardWorkout);
   $('sync-connect').addEventListener('click', connectSync);
   $('sync-now').addEventListener('click', syncNow);
@@ -4138,7 +4238,7 @@ input.num.bad { border-color: var(--danger); background: var(--danger-soft); }
       window.scrollTo(0, 0);
       return;
     }
-    var prevProgram = prefs.program, prevSession = prefs.session, prevDate = dateVal;
+    var prevProgram = prefs.program, prevSession = prefs.session, prevDate = dateVal, prevDateTouched = dateTouched;
     stopRest();
     var prog = null, sess = null;
     for (var p = 0; p < CATALOG.length; p++) {
@@ -4164,6 +4264,7 @@ input.num.bad { border-color: var(--danger); background: var(--danger-soft); }
       prevProgram: prevProgram,
       prevSession: prevSession,
       prevDate: prevDate,
+      prevDateTouched: prevDateTouched,
       hadPlan: hadPlan,
       plan: hadPlan ? clone(plan[k]) : undefined,
       hadDraft: hadDraft,
@@ -4195,6 +4296,7 @@ input.num.bad { border-color: var(--danger); background: var(--danger-soft); }
     });
     drafts[k] = d;
     dateVal = d.date;
+    dateTouched = true;
     editingId = null;
     newEx = null;
     renderPickers();
@@ -4215,6 +4317,7 @@ input.num.bad { border-color: var(--danger); background: var(--danger-soft); }
     prefs.program = h.prevProgram;
     prefs.session = h.prevSession;
     dateVal = h.prevDate;
+    dateTouched = h.prevDateTouched;
     editingSessionId = null;
     editingSession = null;
     histEdit = null;

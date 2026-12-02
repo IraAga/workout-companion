@@ -64,6 +64,15 @@ export function filled(r: DraftSet | undefined): boolean {
   return !!r && (has(r.kg) || has(r.reps));
 }
 
+/** True when the draft carries no user input: no filled rows and an empty note. */
+export function isDraftEmpty(d: Draft): boolean {
+  if ((d.note ?? '').trim()) return false;
+  for (const rows of Object.values(d.sets ?? {})) {
+    if (rows.some(filled)) return false;
+  }
+  return true;
+}
+
 export function counts(exercises: ExerciseDef[], draft: Draft): { ex: number; sets: number } {
   let ex = 0;
   let sets = 0;

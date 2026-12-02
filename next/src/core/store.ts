@@ -2,8 +2,8 @@ import { catalog, programById, sessionById } from './catalog';
 import { collectBackup, restoreBackup, type Backup } from './backup';
 import { isoDate } from './dates';
 import {
-  buildSession, counts, draftFor, draftFromSession, exercisesFor, lastFor,
-  normalizePrefs, resizeRows, rowsFor, sessionKey, weekStatus,
+  buildSession, counts, draftFor, draftFromSession, exercisesFor, isDraftEmpty,
+  lastFor, normalizePrefs, resizeRows, rowsFor, sessionKey, weekStatus,
 } from './rules';
 import { browserStore, KEYS, readJSON, writeJSON, type KeyValueStore } from './storage';
 import type {
@@ -19,6 +19,14 @@ interface EditingSnapshot {
   key: string;
 }
 
+export interface DraftState {
+  /** True when at least one set or the note has been typed. */
+  active: boolean;
+  /** Filled sets and distinct exercises in that draft. */
+  sets: number;
+  exercises: number;
+}
+
 export interface Store {
   readonly sessions: LogSession[];
   readonly editingId: string | null;
@@ -28,6 +36,10 @@ export interface Store {
   key(): string;
   prefs(): Prefs;
   exercises(): ExerciseDef[];
+  /** Date a workout would start with, without creating a draft as a side effect. */
+  startDate(): string;
+  /** Whether the current program/session has unsaved input, without creating a draft. */
+  draftState(): DraftState;
   draft(): Draft;
   rows(exId: string): DraftSet[];
   counts(): { ex: number; sets: number };
@@ -80,6 +92,15 @@ export function createStore(options: StoreOptions = {}): Store {
 
   let sessions: LogSession[] = readJSON<LogSession[]>(kv, KEYS.sessions) ?? [];
   const drafts: Drafts = readJSON<Drafts>(kv, KEYS.drafts) ?? {};
+  let healed = false;
+  const todayAtLoad = isoDate(new Date(now()));
+  for (const d of Object.values(drafts)) {
+    if (d && isDraftEmpty(d) && (!d.date || d.date < todayAtLoad)) {
+      d.date = todayAtLoad;
+      healed = true;
+    }
+  }
+  if (healed) writeJSON(kv, KEYS.drafts, drafts);
   const plan: Plan = readJSON<Plan>(kv, KEYS.plan) ?? {};
   let prefs: Prefs = normalizePrefs(readJSON<Prefs>(kv, KEYS.prefs) ?? {}, new Date(now()));
   const collapsed: Record<string, true> = readJSON<Record<string, true>>(kv, KEYS.collapse) ?? {};
@@ -87,6 +108,8 @@ export function createStore(options: StoreOptions = {}): Store {
   let editing: EditingSnapshot | null = null;
   let editPlan: ExerciseDef[] | null = null;
   let editDraft: Draft | null = null;
+  // Keys whose date the user picked in this session; never auto-refresh those.
+  const explicitDates = new Set<string>();
   let pending: { session: LogSession; index: number } | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
 
@@ -108,9 +131,39 @@ export function createStore(options: StoreOptions = {}): Store {
   const session = (): SessionDef => sessionById(program(), prefs.session);
   const key = (): string => sessionKey(program().id, session().id);
 
+  function today(): string {
+    return isoDate(new Date(now()));
+  }
+
+  /** An unchanged draft from an earlier day should not pin a new workout to that day. */
+  function refreshStaleDate(k: string, d: Draft): void {
+    if (!explicitDates.has(k) && isDraftEmpty(d) && (!d.date || d.date < today())) {
+      d.date = today();
+      if (!editing) persistDrafts();
+    }
+  }
+
+  function startDate(): string {
+    if (editing && editDraft) return editDraft.date || today();
+    const k = key();
+    const d = drafts[k];
+    if (d) refreshStaleDate(k, d);
+    return d?.date || today();
+  }
+
   function draft(): Draft {
     if (editing && editDraft) return editDraft;
-    return draftFor(drafts, key(), isoDate(new Date(now())));
+    const k = key();
+    const d = draftFor(drafts, k, today());
+    refreshStaleDate(k, d);
+    return d;
+  }
+
+  function draftState(): DraftState {
+    const d = editing && editDraft ? editDraft : drafts[key()];
+    if (!d) return { active: false, sets: 0, exercises: 0 };
+    const c = counts(exercises(), d);
+    return { active: c.sets > 0 || !!(d.note ?? '').trim(), sets: c.sets, exercises: c.ex };
   }
 
   function exercises(): ExerciseDef[] {
@@ -149,6 +202,8 @@ export function createStore(options: StoreOptions = {}): Store {
     key,
     prefs: () => prefs,
     exercises,
+    startDate,
+    draftState,
     draft,
     rows,
     counts: currentCounts,
@@ -176,6 +231,7 @@ export function createStore(options: StoreOptions = {}): Store {
     },
 
     setDate(iso) {
+      explicitDates.add(key());
       draft().date = iso;
       persistDraftsSoon();
       emit();
@@ -342,10 +398,12 @@ export function createStore(options: StoreOptions = {}): Store {
 
       if (src) {
         sessions = sessions.map((s) => (s.id === src.id ? result.session : s));
+        explicitDates.delete(key());
         restoreEditing();
       } else {
         sessions = [result.session, ...sessions];
         delete drafts[key()];
+        explicitDates.delete(key());
         writeJSON(kv, KEYS.drafts, drafts);
       }
       persistSessions();
@@ -389,12 +447,14 @@ export function createStore(options: StoreOptions = {}): Store {
         return;
       }
       delete drafts[key()];
+      explicitDates.delete(key());
       writeJSON(kv, KEYS.drafts, drafts);
       emit();
     },
 
     clearDraft() {
       delete drafts[key()];
+      explicitDates.delete(key());
       writeJSON(kv, KEYS.drafts, drafts);
       emit();
     },

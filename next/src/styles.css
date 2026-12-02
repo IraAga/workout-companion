@@ -189,6 +189,28 @@ h2.recent {
 
 .sc-head b { font-size: .95rem; }
 .sc-head span { color: var(--muted); font-size: .78rem; white-space: nowrap; }
+.sc-right { display: flex; align-items: center; gap: .4rem; }
+.sc-head .sc-badge {
+  padding: .1rem .45rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: .66rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.draft-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  margin-top: .45rem;
+  color: var(--muted);
+  font-size: .78rem;
+}
+.draft-line .btn { min-height: 2rem; padding: .2rem .6rem; font-size: .76rem; }
 
 .chips { display: flex; gap: .45rem; margin-bottom: .7rem; }
 
@@ -714,6 +736,18 @@ input.num.bad { border-color: var(--danger); background: var(--danger-soft); }
 .tabbar button:hover { color: var(--ink); }
 .tabbar button[aria-current="page"] { color: var(--accent); }
 .tabbar svg { width: 1.3rem; height: 1.3rem; }
+.tabbar button[data-draft="true"] { position: relative; }
+.tabbar button[data-draft="true"]::after {
+  content: "";
+  position: absolute;
+  top: .42rem;
+  left: 50%;
+  margin-left: .28rem;
+  width: .4rem;
+  height: .4rem;
+  border-radius: 50%;
+  background: var(--accent);
+}
 
 /* ---------------------------------------------------------- add & reorder */
 
