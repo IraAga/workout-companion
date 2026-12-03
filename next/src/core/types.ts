@@ -75,6 +75,8 @@ export interface Draft {
   sets: Record<string, DraftSet[]>;
   note: string;
   date: string;
+  /** True from Start until save/discard, even when nothing is typed yet. */
+  open?: boolean;
 }
 
 export type Drafts = Record<string, Draft>;

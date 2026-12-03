@@ -3265,7 +3265,7 @@ input.num.bad { border-color: var(--danger); background: var(--danger-soft); }
     var changed = false;
     Object.keys(drafts).forEach(function (k) {
       var d = drafts[k];
-      if (d && draftIsEmpty(d) && (!d.date || d.date < today)) { d.date = today; changed = true; }
+      if (d && !d.open && draftIsEmpty(d) && (!d.date || d.date < today)) { d.date = today; changed = true; }
     });
     if (changed) { LS.set('ol-drafts', drafts); }
   })();
@@ -3489,12 +3489,13 @@ input.num.bad { border-color: var(--danger); background: var(--danger-soft); }
 
   function openWorkout(scrollToFields) {
     var d = draft();
-    if (!dateTouched && draftIsEmpty(d) && (!d.date || d.date < todayStr())) {
+    if (!d.open && !dateTouched && draftIsEmpty(d) && (!d.date || d.date < todayStr())) {
       d.date = todayStr();
       dateVal = d.date;
-      saveDrafts();
       renderPickers();
     }
+    if (!d.open) { d.open = true; saveDrafts(); }
+    renderStartState();
     showForm(true);
     Array.prototype.forEach.call(panel.querySelectorAll('.sub'), function (s) {
       s.hidden = s.getAttribute('data-sub') !== 'entry';
@@ -3631,7 +3632,7 @@ input.num.bad { border-color: var(--danger); background: var(--danger-soft); }
       var n = rows.filter(filled).length;
       if (n) { ex += 1; sets += n; }
     });
-    return { active: sets > 0 || !!(d.note || '').trim(), ex: ex, sets: sets };
+    return { active: !!d.open || sets > 0 || !!(d.note || '').trim(), ex: ex, sets: sets };
   }
   function renderStartState() {
     var s = draftSummary();
@@ -3639,14 +3640,14 @@ input.num.bad { border-color: var(--danger); background: var(--danger-soft); }
     var disc = $('log-discard-draft');
     var status = $('log-draft-status');
     var link = document.querySelector('nav a[data-tab="log"]');
-    if (btn) { btn.textContent = s.active ? 'Continue workout' : 'Start workout'; }
+    if (btn) { btn.textContent = s.active ? 'Open workout' : 'Start workout'; }
     if (disc) { disc.hidden = !s.active; }
     if (status) {
       status.hidden = !s.active;
       status.textContent = !s.active ? '' : s.sets
         ? s.sets + (s.sets === 1 ? ' set' : ' sets') +
           (s.ex ? ' · ' + s.ex + (s.ex === 1 ? ' exercise' : ' exercises') : '')
-        : 'Session notes added';
+        : 'No sets yet';
     }
     if (link) {
       if (s.active) {

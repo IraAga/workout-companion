@@ -235,11 +235,13 @@ entry tab.
 - Start opens the workout view *below* the sub-tab strip. The strip stays
   visible but **no tab is selected**, and the chosen template is echoed in a
   line ("Gym · Lift A · Sun 15 Nov"). Starting scrolls to the first kg input.
-- While the current program/session has a draft with at least one filled set
-  or a non-empty note, History says **Continue workout** instead of Start,
-  shows an "In progress" badge with the set/exercise count, and offers a
-  Discard control. The Log nav item carries a dot. Save or discard returns it
-  to Start. A draft with only a chosen date is not "in progress".
+- Start marks the draft `open: true`. Until that draft is saved or discarded,
+  History says **Open workout** instead of Start, shows an "In progress" badge
+  with the set/exercise count ("No sets yet" before the first set), and offers
+  a Discard control. The Log nav item carries a dot. Save or discard returns
+  it to Start. A draft with only a chosen date is not "in progress"; drafts
+  from older builds without `open` still count as in progress when they have
+  input.
 - Reloading returns to History. The draft survives (R3), so Continue resumes
   it.
 - × ("Discard this workout") never deletes a saved session:

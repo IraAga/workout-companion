@@ -157,7 +157,7 @@ export function mountApp(root: HTMLElement, store: Store): void {
     const draft = store.draftState();
     const draftLine = draft.sets
       ? plural(draft.sets, 'set') + (draft.exercises ? ' · ' + plural(draft.exercises, 'exercise') : '')
-      : 'Session notes added';
+      : 'No sets yet';
 
     const programOptions = catalog.programs.map((p) =>
       '<option value="' + esc(p.id) + '"' + (p.id === program.id ? ' selected' : '') + '>' + esc(shortProgram(p.label)) + '</option>',
@@ -186,7 +186,7 @@ export function mountApp(root: HTMLElement, store: Store): void {
             '<label class="chip datechip"><span class="sr-only">Date</span><span class="chip-value">' + esc(fmtDate(startDate)) + '</span><input type="date" data-input="date" aria-label="Date" value="' + esc(startDate) + '"></label>' +
           '</div>' +
           '<button class="btn primary block" data-action="start">' +
-            (draft.active ? 'Continue workout' : 'Start workout') +
+            (draft.active ? 'Open workout' : 'Start workout') +
           '</button>' +
           (draft.active
             ? '<div class="draft-line"><span>' + esc(draftLine) + '</span>' +
@@ -820,6 +820,7 @@ export function mountApp(root: HTMLElement, store: Store): void {
   }
 
   function startWorkout(): void {
+    store.openDraft();
     view = 'workout';
     render();
     requestAnimationFrame(() => {

@@ -19,7 +19,11 @@
           }
         },
         "note": { "type": "string" },
-        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "open": {
+          "type": "boolean",
+          "description": "True from Start until save or discard, even when no set has been typed yet. Keeps the workout resumable as an open session, not a new one."
+        }
       },
       "additionalProperties": true
     },

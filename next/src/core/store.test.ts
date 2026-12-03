@@ -243,6 +243,8 @@ describe('store dates', () => {
 });
 
 describe('store draft state', () => {
+  const at = (y: number, m: number, d: number): number => new Date(y, m - 1, d, 10, 0, 0).getTime();
+
   it('reports an in-progress workout and clears it on save', () => {
     const { store } = setup();
     expect(store.draftState()).toEqual({ active: false, sets: 0, exercises: 0 });
@@ -255,6 +257,38 @@ describe('store draft state', () => {
 
     store.save();
     expect(store.draftState()).toEqual({ active: false, sets: 0, exercises: 0 });
+  });
+
+  it('counts an opened workout as active even before any set is typed', () => {
+    const kv = memoryStore();
+    const store = createStore({ store: kv, now: () => at(2026, 12, 2) });
+    store.setProgram('gym');
+    store.setSession('lift-a');
+
+    store.openDraft();
+    expect(store.draftState()).toEqual({ active: true, sets: 0, exercises: 0 });
+    expect(store.draft().open).toBe(true);
+
+    // Survives a reload: the draft is still the open workout.
+    const again = createStore({ store: kv, now: () => at(2026, 12, 2) });
+    again.setProgram('gym');
+    again.setSession('lift-a');
+    expect(again.draftState().active).toBe(true);
+
+    again.discard();
+    expect(again.draftState().active).toBe(false);
+  });
+
+  it('keeps the date of an open workout when it is resumed later', () => {
+    const kv = memoryStore();
+    let t = at(2026, 12, 2);
+    const store = createStore({ store: kv, now: () => t });
+    store.setProgram('gym');
+    store.setSession('lift-a');
+    store.openDraft();
+
+    t = at(2026, 12, 5);
+    expect(store.startDate()).toBe('2026-12-02');
   });
 
   it('treats a note as input, and discard clears the state', () => {

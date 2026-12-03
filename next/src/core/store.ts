@@ -38,9 +38,11 @@ export interface Store {
   exercises(): ExerciseDef[];
   /** Date a workout would start with, without creating a draft as a side effect. */
   startDate(): string;
-  /** Whether the current program/session has unsaved input, without creating a draft. */
+  /** Whether the current program/session has an open workout or unsaved input. */
   draftState(): DraftState;
   draft(): Draft;
+  /** Mark the current draft as opened; it stays open until save/discard. */
+  openDraft(): void;
   rows(exId: string): DraftSet[];
   counts(): { ex: number; sets: number };
   lastTime(exId: string): ReturnType<typeof lastFor>;
@@ -95,7 +97,7 @@ export function createStore(options: StoreOptions = {}): Store {
   let healed = false;
   const todayAtLoad = isoDate(new Date(now()));
   for (const d of Object.values(drafts)) {
-    if (d && isDraftEmpty(d) && (!d.date || d.date < todayAtLoad)) {
+    if (d && !d.open && isDraftEmpty(d) && (!d.date || d.date < todayAtLoad)) {
       d.date = todayAtLoad;
       healed = true;
     }
@@ -137,7 +139,7 @@ export function createStore(options: StoreOptions = {}): Store {
 
   /** An unchanged draft from an earlier day should not pin a new workout to that day. */
   function refreshStaleDate(k: string, d: Draft): void {
-    if (!explicitDates.has(k) && isDraftEmpty(d) && (!d.date || d.date < today())) {
+    if (!d.open && !explicitDates.has(k) && isDraftEmpty(d) && (!d.date || d.date < today())) {
       d.date = today();
       if (!editing) persistDrafts();
     }
@@ -163,7 +165,20 @@ export function createStore(options: StoreOptions = {}): Store {
     const d = editing && editDraft ? editDraft : drafts[key()];
     if (!d) return { active: false, sets: 0, exercises: 0 };
     const c = counts(exercises(), d);
-    return { active: c.sets > 0 || !!(d.note ?? '').trim(), sets: c.sets, exercises: c.ex };
+    return {
+      active: !!d.open || c.sets > 0 || !!(d.note ?? '').trim(),
+      sets: c.sets,
+      exercises: c.ex,
+    };
+  }
+
+  function openDraft(): void {
+    const d = draft();
+    if (!d.open) {
+      d.open = true;
+      persistDrafts();
+      emit();
+    }
   }
 
   function exercises(): ExerciseDef[] {
@@ -205,6 +220,7 @@ export function createStore(options: StoreOptions = {}): Store {
     startDate,
     draftState,
     draft,
+    openDraft,
     rows,
     counts: currentCounts,
     lastTime: (exId) => lastFor(sessions.filter((s) => s.id !== editing?.src.id), exId),
