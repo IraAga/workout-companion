@@ -155,9 +155,9 @@ export function mountApp(root: HTMLElement, store: Store): void {
     const session = store.session();
     const startDate = store.startDate();
     const draft = store.draftState();
-    const draftLine = draft.sets
+    const draftLine = 'Workout in progress · ' + (draft.sets
       ? plural(draft.sets, 'set') + (draft.exercises ? ' · ' + plural(draft.exercises, 'exercise') : '')
-      : 'No sets yet';
+      : 'No sets yet');
 
     const programOptions = catalog.programs.map((p) =>
       '<option value="' + esc(p.id) + '"' + (p.id === program.id ? ' selected' : '') + '>' + esc(shortProgram(p.label)) + '</option>',
@@ -533,7 +533,9 @@ export function mountApp(root: HTMLElement, store: Store): void {
       '<section class="workout">' +
         '<div class="loghead">' +
           '<h1>Log workout</h1>' +
-          '<button class="iconbtn" data-action="discard" aria-label="Discard this workout" title="Discard this workout">×</button>' +
+          '<button class="iconbtn" data-action="close" aria-label="' +
+            (editing ? 'Cancel edit' : 'Close workout, entries are kept') +
+          '" title="' + (editing ? 'Cancel edit' : 'Close workout, entries are kept') + '">×</button>' +
         '</div>' +
         '<p class="template-line">' + esc(shortProgram(program.label)) + ' · ' + esc(session.label) + ' · ' + esc(fmtDate(draft.date)) + '</p>' +
         '<p class="status-line">Saved on this device only · no account sync</p>' +
@@ -803,17 +805,8 @@ export function mountApp(root: HTMLElement, store: Store): void {
     showToast((wasEditing ? 'Updated: ' : 'Saved: ') + plural(res.session.exercises.length, 'exercise') + ', ' + plural(sets, 'set'));
   }
 
-  function discard(): void {
-    if (store.editingId) {
-      store.cancelEdit();
-      view = 'history';
-      stopRest();
-      render();
-      return;
-    }
-    const typed = store.counts().sets > 0 || !!store.draft().note.trim();
-    if (typed && !window.confirm('Discard this workout?\n\nEverything typed here will be cleared.')) return;
-    store.clearDraft();
+  function closeWorkout(): void {
+    if (store.editingId) store.cancelEdit();
     view = 'history';
     stopRest();
     render();
@@ -934,8 +927,8 @@ export function mountApp(root: HTMLElement, store: Store): void {
       case 'start':
         startWorkout();
         break;
-      case 'discard':
-        discard();
+      case 'close':
+        closeWorkout();
         break;
       case 'discard-draft':
         if (window.confirm('Discard this workout?\n\nEverything typed here will be cleared.')) {

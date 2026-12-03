@@ -671,7 +671,25 @@ input.num.bad { border-color: var(--danger); background: var(--danger-soft); }
 .plan-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.9rem; }
 .plan-actions .btn[hidden] { display: none; }
 .start-row { margin: 0 0 1rem; }
-.draft-status { margin: 0 0 0.35rem; font-size: 0.85rem; font-weight: 500; color: var(--accent); }
+.draft-status {
+  margin: 0 0 1rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+.draft-status::before {
+  content: "";
+  display: inline-block;
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-right: 0.45rem;
+  border-radius: 50%;
+  background: var(--accent);
+  vertical-align: middle;
+}
 .draft-status[hidden] { display: none; }
 .loghead { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.5rem; }
 .loghead h1 { flex: 1 1 auto; margin-bottom: 0.75rem; }
@@ -2972,7 +2990,7 @@ input.num.bad { border-color: var(--danger); background: var(--danger-soft); }
 <div class="sub" id="sub-entry" role="tabpanel" data-sub="entry" hidden>
 <div class="loghead">
   <h1>Log workout</h1>
-  <button type="button" class="iconbtn" id="log-close" aria-label="Discard this workout" title="Discard this workout">×</button>
+  <button type="button" class="iconbtn" id="log-close" aria-label="Close workout, entries are kept" title="Close workout, entries are kept">×</button>
 </div>
 <p class="log-status" id="log-template-line"></p>
 <p class="log-status" id="log-status" aria-live="polite">Connecting to your saved log…</p>
@@ -3041,11 +3059,11 @@ input.num.bad { border-color: var(--danger); background: var(--danger-soft); }
   <label for="log-session">Session<select id="log-session"></select></label>
   <label for="log-date">Date<input type="date" id="log-date"></label>
 </div>
-<p class="draft-status" id="log-draft-status" hidden></p>
 <div class="plan-actions start-row" id="log-start-wrap">
   <button type="button" class="btn primary" id="log-start">Start workout</button>
   <button type="button" class="btn" id="log-discard-draft" hidden>Discard</button>
 </div>
+<p class="draft-status" id="log-draft-status" hidden></p>
 <div id="log-history"></div>
 <details class="prog-add" id="backup">
   <summary>Backup &amp; restore</summary>
@@ -3516,7 +3534,7 @@ input.num.bad { border-color: var(--danger); background: var(--danger-soft); }
     if (hist) { hist.click(); }
   }
 
-  function discardWorkout() {
+  function closeWorkoutView() {
     if (saving) { return; }
     if (editingSessionId) {
       exitHistoryEdit();
@@ -3524,17 +3542,10 @@ input.num.bad { border-color: var(--danger); background: var(--danger-soft); }
       showToast('Edit cancelled', null, null, 2500);
       return;
     }
-    var c = counts();
-    var typed = c.sets > 0 || (draft().note || '').trim();
-    if (typed && !window.confirm('Discard this workout?\n\nEverything typed here will be cleared.')) { return; }
     stopRest();
-    delete drafts[key()];
-    saveDrafts();
-    dateVal = todayStr();
-    dateTouched = false;
-    renderCards();
+    renderStartState();
     closeWorkout();
-    showToast(typed ? 'Workout discarded' : 'Closed', null, null, 2500);
+    showToast('Workout closed. Reopen it from History.', null, null, 2500);
   }
 
   function renderCards() {
@@ -3644,10 +3655,10 @@ input.num.bad { border-color: var(--danger); background: var(--danger-soft); }
     if (disc) { disc.hidden = !s.active; }
     if (status) {
       status.hidden = !s.active;
-      status.textContent = !s.active ? '' : s.sets
+      status.textContent = !s.active ? '' : 'Workout in progress · ' + (s.sets
         ? s.sets + (s.sets === 1 ? ' set' : ' sets') +
           (s.ex ? ' · ' + s.ex + (s.ex === 1 ? ' exercise' : ' exercises') : '')
-        : 'No sets yet';
+        : 'No sets yet');
     }
     if (link) {
       if (s.active) {
@@ -4214,7 +4225,7 @@ input.num.bad { border-color: var(--danger); background: var(--danger-soft); }
     renderCards();
     showToast('Workout discarded', null, null, 2500);
   });
-  $('log-close').addEventListener('click', discardWorkout);
+  $('log-close').addEventListener('click', closeWorkoutView);
   $('sync-connect').addEventListener('click', connectSync);
   $('sync-now').addEventListener('click', syncNow);
   $('sync-disconnect').addEventListener('click', disconnectSync);

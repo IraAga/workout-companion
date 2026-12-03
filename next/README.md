@@ -131,8 +131,11 @@ production build, with no horizontal overflow:
 - empty state and week pill (`0 of 3`)
 - Start → 6 cards, correct template line, drafts
 - typing + ticking two sets → `1 exercise · 2 sets`, rest starts at `2:00`
-- an opened draft turns History into `Open workout` + `In progress`, even before
-  the first set (`No sets yet`), puts a dot on the Log tab, and `Discard` clears it
+- an opened draft turns History into `Open workout` + a "Workout in progress"
+  line, even before the first set (`No sets yet`), puts a dot on the Log tab,
+  and `Discard` clears it
+- the × closes the workout view without deleting anything; `Open workout`
+  resumes the same entries
 - save → History row, toast, `ol-sessions` contains the expected JSON
 - reload → row persists, week pill `1 of 3`
 - edit → prefilled `60`, save `65`, same id, `rev` bumped, `ts` kept

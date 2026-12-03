@@ -242,14 +242,15 @@ entry tab.
   it to Start. A draft with only a chosen date is not "in progress"; drafts
   from older builds without `open` still count as in progress when they have
   input.
-- Reloading returns to History. The draft survives (R3), so Continue resumes
-  it.
-- × ("Discard this workout") never deletes a saved session:
-  - during a history edit it cancels the edit, restores the borrowed
-    plan/draft/selection and shows "Edit cancelled" — the same effect as the
-    banner's Cancel edit;
-  - otherwise it confirms only when a set or the note was typed, then deletes
-    that program/session's draft and returns to History.
+- × **closes** the workout view and keeps the draft, so **Open workout**
+  resumes it exactly where it was left — reloading does the same. Closing
+  never deletes entries; only Save or Discard end the open workout.
+  During a history edit × cancels the edit instead, restores the borrowed
+  plan/draft/selection and shows "Edit cancelled" — the same effect as the
+  banner's Cancel edit.
+- **Discard** (on History) is the destructive action: it asks for
+  confirmation, deletes that program/session's draft and returns the start
+  card to Start workout.
 - Saving a new session or updating an edited one closes the view, returns to
   History and shows a toast. Only this writes `ol-sessions`; drafts autosave.
 - "Fill from last time", collapse/expand, the save bar, the rest timer and the
